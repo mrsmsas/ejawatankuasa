@@ -178,6 +178,8 @@ tr.klik{cursor:pointer}
 #laporan .blok-jk h3{margin:.2rem 0 .3rem;color:var(--hijau-2)}
 .jadual-laporan{width:100%;border:1px solid var(--garis);background:#fff}
 .jadual-laporan td,.jadual-laporan th{padding:.3rem .6rem;font-size:.9rem}
+.jadual-laporan.lajur-tetap{table-layout:fixed}
+.jadual-laporan.lajur-tetap td,.jadual-laporan.lajur-tetap th{overflow-wrap:anywhere;vertical-align:top}
 .kepala-cetak{text-align:center;margin-bottom:.8rem}.kepala-cetak h1{font-size:1.1rem}.logo-cetak{width:70px;height:70px;object-fit:contain}
 /* Takwim Sekolah */
 .tkw-seg{display:inline-flex;gap:0}.tkw-seg .btn{border-radius:0;margin-left:-1px}.tkw-seg .btn:first-child{border-radius:8px 0 0 8px}.tkw-seg .btn:last-child{border-radius:0 8px 8px 0}
@@ -1091,6 +1093,8 @@ function kumpulJK(jk) {
   jk.forEach(function (j) { if (!peta[j.kategori]) { peta[j.kategori] = { kategori: j.kategori, huruf: (String(j.kod || '').match(/^[A-Za-z]/) || [''])[0].toUpperCase(), jk: [] }; urut.push(j.kategori); } peta[j.kategori].jk.push(j); });
   return urut.map(function (k) { return peta[k]; });
 }
+// Lebar lajur tetap (peratus) supaya lajur sama lurus dalam semua jadual laporan, termasuk cetakan.
+function lajurTetap(peratus) { return h('colgroup', null, peratus.map(function (p) { return h('col', { style: 'width:' + p + '%' }); })); }
 function namaPaparan(a) { return a.nama + (a.pemegang ? ' (' + a.pemegang + ')' : ''); }
 
 async function paparLaporan() {
@@ -1131,7 +1135,7 @@ async function paparLaporan() {
       var bahagian = h('section', { class: 'kumpulan' }, h('h2', { class: 'tajuk-bahagian' }, 'JABATAN ' + g.jabatan.toUpperCase()), h('p', { class: 'diam' }, nf(g.staf.length) + ' staf · ' + nf(g.bil) + ' pelantikan jawatankuasa'));
       g.staf.forEach(function (e, i) {
         bahagian.appendChild(h('div', { class: 'blok-jk' }, h('h3', null, (i + 1) + '.  ' + namaPaparan(e).toUpperCase() + (e.jawatanStaf ? '  —  ' + e.jawatanStaf : '') + '   [' + e.jk.length + ' JK' + (m ? ' · merit ' + nf(e.total) : '') + ']'),
-          e.jk.length ? h('table', { class: 'jadual-laporan' }, h('thead', null, h('tr', null, h('th', { style: 'width:48px' }, 'Bil'), h('th', { style: 'width:64px' }, 'Kod'), h('th', null, 'Jawatankuasa'), h('th', null, 'Jawatan'), m ? h('th', { class: 'nombor' }, 'Merit') : null)),
+          e.jk.length ? h('table', { class: 'jadual-laporan lajur-tetap' }, lajurTetap(m ? [6, 8, 46, 30, 10] : [6, 8, 50, 36]), h('thead', null, h('tr', null, h('th', null, 'Bil'), h('th', null, 'Kod'), h('th', null, 'Jawatankuasa'), h('th', null, 'Jawatan'), m ? h('th', { class: 'nombor' }, 'Merit') : null)),
             h('tbody', null, e.jk.map(function (k, n) { return h('tr', null, h('td', null, n + 1), h('td', null, k.kod), h('td', null, k.nama), h('td', null, k.jawatan), m ? h('td', { class: 'nombor' }, k.merit) : null); })))
           : h('p', { class: 'diam' }, 'Tiada pelantikan jawatankuasa.')));
       });
@@ -1148,7 +1152,7 @@ async function paparLaporan() {
       var bahagian = h('section', { class: 'kumpulan' }, h('h2', { class: 'tajuk-bahagian' }, (g.huruf ? 'BAHAGIAN ' + g.huruf + ' — ' : '') + g.kategori.toUpperCase()));
       g.jk.forEach(function (j) {
         bahagian.appendChild(h('div', { class: 'blok-jk' }, h('h3', null, (j.kod ? j.kod + '  ' : '') + j.nama.toUpperCase()),
-          j.ahli.length ? h('table', { class: 'jadual-laporan' }, h('thead', null, h('tr', null, h('th', { style: 'width:48px' }, 'Bil'), h('th', null, 'Nama'), h('th', null, 'Jawatan'), f.merit.checked ? h('th', { class: 'nombor' }, 'Merit') : null)),
+          j.ahli.length ? h('table', { class: 'jadual-laporan lajur-tetap' }, lajurTetap(f.merit.checked ? [6, 50, 34, 10] : [6, 54, 40]), h('thead', null, h('tr', null, h('th', null, 'Bil'), h('th', null, 'Nama'), h('th', null, 'Jawatan'), f.merit.checked ? h('th', { class: 'nombor' }, 'Merit') : null)),
             h('tbody', null, j.ahli.map(function (a, i) { return h('tr', null, h('td', null, i + 1), h('td', null, namaPaparan(a)), h('td', null, a.jawatan), f.merit.checked ? h('td', { class: 'nombor' }, a.merit) : null); })))
           : h('p', { class: 'diam' }, 'Belum ada ahli dilantik.')));
       });
@@ -2443,7 +2447,7 @@ async function paparBanding() {
   <script>
 /* ===== Menu & penghalaan ===== */
 var MENU = [
-  { id: 'papan', ikon: '📊', label: 'Papan Pemuka', min: 'PENGURUS' }, { id: 'jk', ikon: '🗂', label: 'Jawatankuasa', min: 'PELIHAT' }, { id: 'bandingJK', ikon: '⇄', label: 'Banding Jawatankuasa', min: 'PELIHAT' },
+  { id: 'papan', ikon: '📊', label: 'Papan Pemuka', min: 'PENGURUS' }, { id: 'jk', ikon: '🗂', label: 'Jawatankuasa', min: 'PELIHAT' }, { id: 'bandingJK', ikon: '⇄', label: 'Banding Jawatankuasa', min: 'PENGURUS' },
   { id: 'laporan', ikon: '🖨', label: 'Laporan JK Induk', min: 'PELIHAT' }, { id: 'staf', ikon: '👥', label: 'Staf & Guru', min: 'PELIHAT' }, { id: 'analisis', ikon: '⚖', label: 'Analisis Beban', min: 'PENGURUS' },
   { id: 'takwim', ikon: '📅', label: 'Takwim Sekolah', min: 'PELIHAT' },
   { sep: 'Surat Rasmi' }, { id: 'suratLantik', ikon: '✉', label: 'Surat Perlantikan AJK', min: 'PELIHAT' }, { id: 'suratMesyuarat', ikon: '📨', label: 'Surat Panggilan Mesyuarat', min: 'PELIHAT' },
