@@ -27,7 +27,9 @@ var TETAPAN_ASAL = {
   sasaranMin_GURU: '', sasaranMax_GURU: '', sasaranMin_SOKONGAN: '', sasaranMax_SOKONGAN: '',
   // Maklumat sekolah (diisi oleh pemasang; boleh diubah di halaman Tetapan)
   namaSekolah: '', namaRingkas: '', lokasi: '', logo: '', pengetuaNama: '', pengetuaJawatan: '',
-  suratDaripada: '', suratKepalaKiri: '', suratKepalaKanan: '', suratCogan: ''
+  suratDaripada: '', suratKepalaKiri: '', suratKepalaKanan: '', suratCogan: '',
+  // Senarai staf luaran (ID atau URL Google Sheet) untuk log masuk Viewer dengan emel + No. Gaji. Kosong = tidak digunakan.
+  dbStafId: ''
 };
 var LOGO_MAKS_ = 45000; // had selamat: satu sel Google Sheets menyimpan sehingga 50,000 aksara
 
@@ -118,15 +120,58 @@ function jenama_() {
   return ok_({ namaSekolah: t.namaSekolah, namaRingkas: t.namaRingkas, logo: t.logo, dipasang: baca_('Pengguna').length > 0 });
 }
 function login_(token, a) {
-  var p = cariPengguna_(a.emel);
   var gagalMsg = 'Emel atau kata laluan tidak betul.';
   var cache = CacheService.getScriptCache(), kk = 'cuba_' + String(a.emel || '').toLowerCase();
   var cuba = Number(cache.get(kk) || 0);
   if (cuba >= 5) return gagal_('Terlalu banyak percubaan. Cuba lagi selepas 10 minit.');
+  var p = cariPengguna_(a.emel) || daftarViewerDbStaf_(a.emel, a.kataLaluan);
   if (!p || !p.hash || hash_(p.garam, a.kataLaluan || '') !== p.hash) { cache.put(kk, String(cuba + 1), 600); return gagal_(gagalMsg); }
   cache.remove(kk);
   log_(p.emel, 'LOG_MASUK', 'Pengguna', p.emel, '', '');
   return ok_({ token: jadiSesi_(p), pengguna: profilPengguna_(p) }, 'Selamat datang, ' + p.nama + '.');
+}
+// ---------- Log masuk Viewer melalui senarai staf luaran (cth. DBSTAF) ----------
+// Tetapan dbStafId = ID/URL Google Sheet dengan tajuk lajur staffId, nama, emel (baris 1). Staf yang emelnya ada di situ
+// boleh log masuk sebagai Viewer dengan No. Gaji (staffId) sebagai kata laluan awal. Akaun Pengguna (PELIHAT) dicipta
+// pada log masuk pertama, selepas itu staf boleh tukar kata laluan seperti biasa. Emel yang SUDAH ada dalam Pengguna
+// (aktif atau tidak aktif) diabaikan, jadi akaun sedia ada dan akaun yang dinyahaktifkan tidak terjejas.
+function idDbStaf_() {
+  var v = String(tetapan_().dbStafId || '').trim(), m = v.match(/\/d\/([A-Za-z0-9_-]{20,})/);
+  return m ? m[1] : v;
+}
+function petaDbStaf_() {
+  var id = idDbStaf_(); if (!id) return null;
+  var c = CacheService.getScriptCache(), kk = 'dbstaf_' + id, teks = c.get(kk);
+  if (teks) return JSON.parse(teks);
+  var ss = SpreadsheetApp.openById(id), sh = ss.getSheetByName('STAF') || ss.getSheets()[0];
+  var v = sh.getDataRange().getDisplayValues(), tajuk = (v[0] || []).map(function (x) { return String(x).trim().toLowerCase().replace(/[\s._]/g, ''); });
+  var cari = function (nama) { for (var i = 0; i < nama.length; i++) { var j = tajuk.indexOf(nama[i]); if (j >= 0) return j; } return -1; };
+  var iE = cari(['emel', 'email']), iI = cari(['staffid', 'nogaji', 'gaji']), iN = cari(['nama']), peta = {};
+  if (iE >= 0 && iI >= 0) v.slice(1).forEach(function (r) {
+    var e = String(r[iE] || '').trim().toLowerCase(), s = String(r[iI] || '').trim();
+    if (e && s) peta[e] = { staffId: s, nama: iN >= 0 ? String(r[iN] || '').trim() : '' };
+  });
+  try { c.put(kk, JSON.stringify(peta), 600); } catch (e) { console.error(e); }
+  return peta;
+}
+function adaPengguna_(emel) { return baca_('Pengguna').some(function (p) { return String(p.emel).trim().toLowerCase() === emel; }); }
+function daftarViewerDbStaf_(emel, kata) {
+  emel = String(emel || '').trim().toLowerCase(); kata = String(kata || '');
+  if (!emel || !kata || adaPengguna_(emel)) return null;
+  var s; try { var peta = petaDbStaf_(); s = peta && peta[emel]; } catch (e) { console.error(e); return null; }
+  if (!s || kata !== s.staffId) return null;
+  var kunci = LockService.getScriptLock();
+  if (!kunci.tryLock(20000)) tolak_('Sistem sedang sibuk. Sila cuba sekejap lagi.');
+  try {
+    mulaPermintaan_(true); // baca terus daripada helaian dalam kunci supaya tiada akaun pendua
+    if (!adaPengguna_(emel)) {
+      var garam = Utilities.getUuid();
+      tambah_('Pengguna', [{ emel: emel, nama: lindungFormula_(bersih_(s.nama || emel, 100)), peranan: 'PELIHAT', aktif: true, garam: garam, hash: hash_(garam, s.staffId) }]);
+      log_(emel, 'TAMBAH', 'Pengguna', emel, '', { peranan: 'PELIHAT', sumber: 'Senarai staf luaran (No. Gaji)' });
+    }
+  } finally { segarCache_(); kunci.releaseLock(); }
+  mulaPermintaan_(false);
+  return cariPengguna_(emel);
 }
 function logout_(pg, a) { return ok_(null, 'Anda telah log keluar.'); }
 function tukarKata_(pg, a) {

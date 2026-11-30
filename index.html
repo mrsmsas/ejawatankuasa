@@ -1059,6 +1059,8 @@ async function paparTetapan() {
       h('h2', { style: 'margin-top:1rem' }, 'Surat Rasmi'),
       buat('pengetuaNama', 'Nama penandatangan lalai'), buat('pengetuaJawatan', 'Jawatan penandatangan'), buat('suratDaripada', 'Baris "Daripada" pada surat', 'Cth: Pengetua Maktab Rendah Sains MARA Contoh.'),
       buat('suratKepalaKiri', 'Kepala surat, kiri', 'Teks besar di atas surat, cth. mara atau nama sekolah.'), buat('suratKepalaKanan', 'Kepala surat, kanan', 'Cth. memograf. Boleh dikosongkan.'), buat('suratCogan', 'Cogan kata penutup', 'Pisahkan setiap baris dengan |. Boleh dikosongkan.')),
+    h('div', { class: 'kad', style: 'max-width:720px;margin-bottom:1rem' }, h('h2', null, 'Log Masuk Viewer'),
+      buat('dbStafId', 'Senarai staf (ID atau pautan Google Sheet)', 'Staf yang emelnya ada dalam senarai ini boleh log masuk sebagai Viewer dengan emel + No. Gaji (lajur staffId) sebagai kata laluan awal. Pengguna yang sudah ada tidak terjejas. Kosongkan untuk matikan.')),
     h('div', { class: 'kad', style: 'max-width:720px' }, h('h2', null, 'Tetapan Analisis'),
       buat('tahunAktif', 'Tahun lalai semasa log masuk', 'Kosongkan untuk sentiasa membuka tahun terkini dalam data. Anda juga boleh menukar tahun dari menu di bahagian atas.', 'number'), buat('ambangTinggi', 'Ambang beban tinggi (% daripada purata kategori)', 'Cth 130 = melebihi 130% daripada purata dikira beban tinggi.', 'number'),
       buat('ambangRendah', 'Ambang beban rendah (% daripada purata kategori)', '', 'number'),

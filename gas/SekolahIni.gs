@@ -11,5 +11,6 @@ var MAKLUMAT_SEKOLAH_ASAL = {
   suratDaripada: 'Pengetua Maktab Rendah Sains MARA Sultan Azlan Shah',
   suratKepalaKiri: 'mara',
   suratKepalaKanan: 'memograf',
-  suratCogan: 'MALAYSIA MADANI|BERKHIDMAT UNTUK NEGARA|LUAR BANDAR SEJAHTERA'
+  suratCogan: 'MALAYSIA MADANI|BERKHIDMAT UNTUK NEGARA|LUAR BANDAR SEJAHTERA',
+  dbStafId: '13bPaqYMwM47Hy23GQTdqjqf4sFF7XGQhYmdJ_P22zww' // Google Sheet DBSTAF (helaian STAF: staffId, nama, jabatan, jawatan, emel)
 };
