@@ -1,0 +1,78 @@
+# Deploy automatik backend Apps Script eJawatankuasa (MRSM SAS)
+# Berjalan setiap kali fail dalam gas/ ditolak ke main, atau secara manual
+# (tab Actions > Deploy Apps Script > Run workflow).
+#
+# Perlu satu secret repo: CLASPRC_JSON = kandungan C:\Users\User\.clasprc.json
+# Lihat docs/DEPLOY-GITHUB.md.
+
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['gas/**']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-apps-script
+  cancel-in-progress: false
+
+env:
+  SCRIPT_ID: 15sxEMd__KxU40uCe8fZCB2azWmxu8kuoqkdktU2JLvSKyZilieDC9pQo
+  DEPLOYMENT_ID: AKfycbzCuairOJICK8VT7zKa7SoSRNr5LOKgloDOxfMmeGujneSAXYQsUiSCoVm9NBbP0biZkQ
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Pasang clasp
+        run: npm install -g @google/clasp@3.4.1
+
+      - name: Tetapkan kelayakan clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Secret CLASPRC_JSON belum ditetapkan. Lihat docs/DEPLOY-GITHUB.md"
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+
+      # gas/BenihData.gs (data peribadi staf) tidak disimpan di GitHub.
+      # clasp push menggantikan SEMUA fail, jadi ambil salinan semasa dari
+      # Apps Script supaya fail itu tidak terpadam.
+      - name: Kekalkan BenihData.gs dari Apps Script
+        run: |
+          mkdir -p "$RUNNER_TEMP/jauh"
+          cd "$RUNNER_TEMP/jauh"
+          printf '{"scriptId":"%s","rootDir":".","scriptExtensions":[".gs"]}' "$SCRIPT_ID" > .clasp.json
+          clasp pull > /dev/null
+          if [ -f BenihData.gs ]; then
+            cp BenihData.gs "$GITHUB_WORKSPACE/gas/BenihData.gs"
+            echo "BenihData.gs dikekalkan."
+          else
+            echo "Tiada BenihData.gs di Apps Script, teruskan."
+          fi
+
+      - name: Tolak kod ke Apps Script
+        run: |
+          printf '{"scriptId":"%s","rootDir":"gas","scriptExtensions":[".js",".gs"],"htmlExtensions":[".html"],"jsonExtensions":[".json"]}' "$SCRIPT_ID" > .clasp.json
+          clasp push --force
+
+      - name: Kemas kini deployment live (URL kekal sama)
+        env:
+          MESEJ: ${{ github.event.head_commit.message || 'Deploy manual dari GitHub Actions' }}
+        run: |
+          DESK=$(printf '%s' "$MESEJ" | head -n1 | cut -c1-90)
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "$DESK"
+
+      - name: Buang kelayakan
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
